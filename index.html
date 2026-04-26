@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>İngilizce Cümle Kurma Oyunu</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #dbeafe, #fef3c7);
+      color: #1f2937;
+    }
+    .container {
+      max-width: 1000px;
+      margin: 20px auto;
+      padding: 20px;
+    }
+    .card {
+      background: white;
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+      margin-bottom: 20px;
+    }
+    h1, h2, h3 { margin-top: 0; }
+    .levels, .game-types, .word-bank, .choices {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+      margin-bottom: 12px;
+    }
+    button {
+      border: none;
+      border-radius: 12px;
+      padding: 12px 16px;
+      cursor: pointer;
+      font-size: 15px;
+      background: #2563eb;
+      color: white;
+      transition: 0.2s;
+    }
+    button:hover { opacity: 0.9; transform: translateY(-1px); }
+    .secondary { background: #10b981; }
+    .warning { background: #f59e0b; }
+    .danger { background: #ef4444; }
+    .purple { background: #7c3aed; }
+    .gray { background: #6b7280; }
+    .word {
+      background: #e0f2fe;
+      color: #0f172a;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 2px solid #93c5fd;
+      font-weight: bold;
+    }
+    input[type="text"] {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: 2px solid #cbd5e1;
+      font-size: 16px;
+      margin: 10px 0;
+    }
+    .hidden { display: none; }
+    .info-box {
+      background: #eff6ff;
+      border-left: 6px solid #2563eb;
+      padding: 12px;
+      border-radius: 10px;
+      margin: 12px 0;
+    }
+    .result {
+      font-size: 20px;
+      font-weight: bold;
+      padding: 12px;
+      border-radius: 12px;
+      margin-top: 12px;
+    }
+    .success { background: #dcfce7; color: #166534; }
+    .error { background: #fee2e2; color: #991b1b; }
+    .scoreboard {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+    }
+    .score-item {
+      background: #f8fafc;
+      border: 2px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+      font-weight: bold;
+    }
+    .footer-note {
+      font-size: 14px;
+      color: #475569;
+      text-align: center;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>İngilizce Cümle Kurma Web Sitesi</h1>
+      <p>5, 6, 7 ve 8. sınıf için hazırlanmış sesli, orta seviyede İngilizce oyun uygulaması.</p>
+      <div class="scoreboard">
+        <div class="score-item">Seviye: <span id="currentLevelText">Seçilmedi</span></div>
+        <div class="score-item">Oyun: <span id="currentGameText">Seçilmedi</span></div>
+        <div class="score-item">Soru: <span id="questionCount">0</span>/5</div>
+        <div class="score-item">Puan: <span id="score">0</span></div>
+      </div>
+    </div>
+
+    <div class="card" id="levelSection">
+      <h2>Sınıf Seviyesi Seç</h2>
+      <div class="levels">
+        <button onclick="selectLevel('5')">5. Sınıf</button>
+        <button onclick="selectLevel('6')">6. Sınıf</button>
+        <button onclick="selectLevel('7')">7. Sınıf</button>
+        <button onclick="selectLevel('8')">8. Sınıf</button>
+      </div>
+      <div class="info-box">Her seviyede 3 farklı oyun türü vardır: Kelime Sıralama, Dinle ve Yaz, Doğru Seçim.</div>
+    </div>
+
+    <div class="card hidden" id="gameSection">
+      <h2>Oyun Türü Seç</h2>
+      <div class="game-types">
+        <button class="secondary" onclick="selectGame('ordering')">1. Kelime Sıralama</button>
+        <button class="warning" onclick="selectGame('listening')">2. Dinle ve Yaz</button>
+        <button class="purple" onclick="selectGame('multiple')">3. Doğru Cümleyi Seç</button>
+      </div>
+    </div>
+
+    <div class="card hidden" id="playArea">
+      <h2 id="gameTitle">Oyun Alanı</h2>
+      <div id="questionArea"></div>
+      <div id="interactiveArea"></div>
+      <div>
+        <button onclick="checkAnswer()">Cevabı Kontrol Et</button>
+        <button class="gray" onclick="speakCurrentQuestion()">Soruyu Sesli Oku</button>
+        <button class="danger" onclick="resetGame()">Başa Dön</button>
+      </div>
+      <div id="feedback"></div>
+    </div>
+
+    <p class="footer-note">Bu uygulama tarayıcıdaki seslendirme özelliğini kullanır. En iyi sonuç için Google Chrome önerilir.</p>
+  </div>
+
+  <script>
+    const praiseWords = [
+      "Excellent!",
+      "Great job!",
+      "Wonderful!",
+      "Amazing work!",
+      "You are brilliant!",
+      "Fantastic!",
+      "Superb!"
+    ];
+
+    const motivateWords = [
+      "Keep trying!",
+      "You can do it!",
+      "Don’t give up!",
+      "Nice try!",
+      "Try again, you are learning!",
+      "Stay focused!",
+      "You will get it!"
+    ];
+
+    const data = {
+      "5": {
+        ordering: [
+          { words: ["play", "I", "football"], answer: "I play football." },
+          { words: ["she", "is", "happy"], answer: "She is happy." },
+          { words: ["we", "go", "school", "to"], answer: "We go to school." },
+          { words: ["he", "likes", "milk"], answer: "He likes milk." },
+          { words: ["they", "are", "friends"], answer: "They are friends." }
+        ],
+        listening: [
+          { text: "I have a red bag.", answer: "I have a red bag." },
+          { text: "She likes apples.", answer: "She likes apples." },
+          { text: "We are in the class.", answer: "We are in the class." },
+          { text: "He can ride a bike.", answer: "He can ride a bike." },
+          { text: "They play in the park.", answer: "They play in the park." }
+        ],
+        multiple: [
+          {
+            prompt: "Doğru cümleyi seç.",
+            choices: ["I am ten years old.", "Am I ten years old.", "I ten years old am."],
+            answer: "I am ten years old."
+          },
+          {
+            prompt: "Doğru cümleyi seç.",
+            choices: ["She likes music.", "Likes she music.", "She music likes."],
+            answer: "She likes music."
+          },
+          {
+            prompt: "Doğru cümleyi seç.",
+            choices: ["We have two cats.", "Have we two cats.", "We two cats have."],
+            answer: "We have two cats."
+          },
+          {
+            prompt: "Doğru cümleyi seç.",
+            choices: ["He is my brother.", "He my brother is.", "Is he my brother."],
+            answer: "He is my brother."
+          },
+          {
+            prompt: "Doğru cümleyi seç.",
+            choices: ["They are at home.", "Are they at home.", "They at home are."],
+            answer: "They are at home."
+          }
+        ]
+      },
+      "6": {
+        ordering: [
+          { words: ["my", "does", "homework", "Ali"], answer: "Ali does my homework." },
+          { words: ["watch", "we", "TV", "every", "day"], answer: "We watch TV every day." },
+          { words: ["mother", "cooks", "my", "well"], answer: "My mother cooks well." },
+          { words: ["books", "read", "they", "many"], answer: "They read many books." },
+          { words: ["the", "cat", "under", "table", "is"], answer: "The cat is under the table." }
+        ],
+        listening: [
+          { text: "My brother gets up early.", answer: "My brother gets up early." },
+          { text: "We usually eat dinner at seven.", answer: "We usually eat dinner at seven." },
+          { text: "She is washing the dishes now.", answer: "She is washing the dishes now." },
+          { text: "They visit their grandparents on Sunday.", answer: "They visit their grandparents on Sunday." },
+          { text: "I am doing my project today.", answer: "I am doing my project today." }
+        ],
+        multiple: [
+          {
+            prompt: "Doğru cümleyi seç.",
+            choices: ["He is playing chess now.", "He playing is chess now.", "Is playing he chess now."],
+            answer: "He is playing chess now."
+          },
+          {
+            prompt: "Doğru cümleyi seç.",
+            choices: ["They often go to the cinema.", "They go often to the cinema.", "Often they to the cinema go."],
+            answer: "They often go to the cinema."
+          },
+          {
+            prompt: "Doğru cümleyi seç.",
+            choices: ["My father drives carefully.", "My father carefully drives.", "Drives my father carefully."],
+            answer: "My father drives carefully."
+          },
+          {
+            prompt: "Doğru cümleyi seç.",
+            choices: ["We are studying English today.", "We studying are English today.", "Are we studying English today."],
+            answer: "We are studying English today."
+          },
+          {
+            prompt: "Doğru cümleyi seç.",
+            choices: ["The children are in the garden.", "The children in the garden are.", "Are the children in the garden."],
+            answer: "The children are in the garden."
+          }
+        ]
+      },
+      "7": {
+        ordering: [
+          { words: ["finished", "I", "my", "homework", "already"], answer: "I already finished my homework." },
+          { words: ["never", "late", "she", "comes"], answer: "She never comes late." },
+          { words: ["were", "they", "museum", "the", "at"], answer: "They were at the museum." },
+          { words: ["weather", "the", "was", "yesterday", "rainy"], answer: "The weather was rainy yesterday." },
+          { words: ["can", "solve", "this", "question", "you"], answer: "You can solve this question." }
+        ],
+        listening: [
+          { text: "We visited Ankara last summer.", answer: "We visited Ankara last summer." },
+          { text: "She was reading a book yesterday evening.", answer: "She was reading a book yesterday evening." },
+          { text: "I think science is very interesting.", answer: "I think science is very interesting." },
+          { text: "My friends were excited about the trip.", answer: "My friends were excited about the trip." },
+          { text: "He can solve difficult problems easily.", answer: "He can solve difficult problems easily." }
+        ],
+        multiple: [
+          {
+            prompt: "Doğru cümleyi seç.",
+            choices: ["They were watching a film.", "They watching were a film.", "Were watching they a film."],
+            answer: "They were watching a film."
+          },
+          {
+            prompt: "Doğru cümleyi seç.",
+            choices: ["I went to the library after school.", "I to the library went after school.", "Went I to the library after school."],
+            answer: "I went to the library after school."
+          },
+          {
+            prompt: "Doğru cümleyi seç.",
+            choices: ["She has just finished her test.", "She just has finished her test.", "Has she just finished her test."],
+            answer: "She has just finished her test."
+          },
+          {
+            prompt: "Doğru cümleyi seç.",
+            choices: ["We should protect nature.", "We protect should nature.", "Should we protect nature."],
+            answer: "We should protect nature."
+          },
+          {
+            prompt: "Doğru cümleyi seç.",
+            choices: ["My sister was cooking dinner.", "My sister cooking was dinner.", "Was my sister cooking dinner."],
+            answer: "My sister was cooking dinner."
+          }
+        ]
+      },
+      "8": {
+        ordering: [
+          { words: ["if", "study", "you", "pass", "will", "you"], answer: "If you study, you will pass." },
+          { words: ["been", "I", "have", "to", "London", "never"], answer: "I have never been to London." },
+          { words: ["should", "people", "recycle", "more"], answer: "People should recycle more." },
+          { words: ["technology", "our", "changes", "lives"], answer: "Technology changes our lives." },
+          { words: ["were", "I", "would", "travel", "rich", "if", "I"], answer: "If I were rich, I would travel." }
+        ],
+        listening: [
+          { text: "If we save water, we can protect nature.", answer: "If we save water, we can protect nature." },
+          { text: "She has lived here for three years.", answer: "She has lived here for three years." },
+          { text: "I would help people if I were a doctor.", answer: "I would help people if I were a doctor." },
+          { text: "They are going to organize a science fair.", answer: "They are going to organize a science fair." },
+          { text: "Using the internet wisely is very important.", answer: "Using the internet wisely is very important." }
+        ],
+        multiple: [
+          {
+            prompt: "Doğru cümleyi seç.",
+            choices: ["If it rains, we will stay home.", "If it will rain, we stay home.", "Rains if it, we will stay home."],
+            answer: "If it rains, we will stay home."
+          },
+          {
+            prompt: "Doğru cümleyi seç.",
+            choices: ["She has already done her homework.", "She already has done her homework.", "Has she already done her homework."],
+            answer: "She has already done her homework."
+          },
+          {
+            prompt: "Doğru cümleyi seç.",
+            choices: ["We must respect different ideas.", "We respect must different ideas.", "Must we respect different ideas."],
+            answer: "We must respect different ideas."
+          },
+          {
+            prompt: "Doğru cümleyi seç.",
+            choices: ["I am going to join the competition.", "I going am to join the competition.", "Going I am to join the competition."],
+            answer: "I am going to join the competition."
+          },
+          {
+            prompt: "Doğru cümleyi seç.",
+            choices: ["If I had time, I would read more books.", "If I have time, I would read more books.", "Had if I time, I would read more books."],
+            answer: "If I had time, I would read more books."
+          }
+        ]
+      }
+    };
+
+    let currentLevel = null;
+    let currentGame = null;
+    let currentQuestionIndex = 0;
+    let score = 0;
+    let selectedWords = [];
+    let selectedChoice = "";
+
+    function selectLevel(level) {
+      currentLevel = level;
+      document.getElementById('currentLevelText').textContent = level + '. Sınıf';
+      document.getElementById('gameSection').classList.remove('hidden');
+      resetRoundOnly();
+    }
+
+    function selectGame(game) {
+      currentGame = game;
+      currentQuestionIndex = 0;
+      score = 0;
+      document.getElementById('score').textContent = score;
+      document.getElementById('questionCount').textContent = currentQuestionIndex;
+      document.getElementById('playArea').classList.remove('hidden');
+      document.getElementById('currentGameText').textContent =
+        game === 'ordering' ? 'Kelime Sıralama' :
+        game === 'listening' ? 'Dinle ve Yaz' : 'Doğru Cümleyi Seç';
+      loadQuestion();
+    }
+
+    function shuffleArray(arr) {
+      return [...arr].sort(() => Math.random() - 0.5);
+    }
+
+    function loadQuestion() {
+      selectedWords = [];
+      selectedChoice = "";
+      const questionList = data[currentLevel][currentGame];
+      const q = questionList[currentQuestionIndex];
+      const questionArea = document.getElementById('questionArea');
+      const interactiveArea = document.getElementById('interactiveArea');
+      const feedback = document.getElementById('feedback');
+      feedback.innerHTML = '';
+      document.getElementById('questionCount').textContent = currentQuestionIndex + 1;
+
+      if (currentGame === 'ordering') {
+        document.getElementById('gameTitle').textContent = 'Kelime Sıralama Oyunu';
+        questionArea.innerHTML = '<p><strong>Kelimeleri doğru sıraya koy ve cümleyi oluştur.</strong></p>';
+        const mixedWords = shuffleArray(q.words);
+        interactiveArea.innerHTML = `
+          <div class="word-bank" id="wordBank">
+            ${mixedWords.map(word => `<button class="word" onclick="addWord('${word.replace(/'/g, "\\'")}')">${word}</button>`).join('')}
+          </div>
+          <input type="text" id="userAnswer" placeholder="Oluşturduğun cümle burada görünecek" readonly />
+          <button class="gray" onclick="clearWords()">Temizle</button>
+        `;
+      } else if (currentGame === 'listening') {
+        document.getElementById('gameTitle').textContent = 'Dinle ve Yaz Oyunu';
+        questionArea.innerHTML = '<p><strong>Cümleyi dinle ve aşağıya doğru şekilde yaz.</strong></p>';
+        interactiveArea.innerHTML = `
+          <button class="secondary" onclick="speakText('${q.text.replace(/'/g, "\\'")}')">Cümleyi Dinle</button>
+          <input type="text" id="userAnswer" placeholder="Duyduğun cümleyi yaz" />
+        `;
+      } else {
+        document.getElementById('gameTitle').textContent = 'Doğru Cümleyi Seç Oyunu';
+        questionArea.innerHTML = `<p><strong>${q.prompt}</strong></p>`;
+        interactiveArea.innerHTML = `
+          <div class="choices">
+            ${q.choices.map(choice => `<button onclick="selectChoice('${choice.replace(/'/g, "\\'")}')">${choice}</button>`).join('')}
+          </div>
+          <input type="text" id="userAnswer" placeholder="Seçimin burada görünecek" readonly />
+        `;
+      }
+    }
+
+    function addWord(word) {
+      selectedWords.push(word);
+      document.getElementById('userAnswer').value = selectedWords.join(' ');
+    }
+
+    function clearWords() {
+      selectedWords = [];
+      document.getElementById('userAnswer').value = '';
+    }
+
+    function selectChoice(choice) {
+      selectedChoice = choice;
+      document.getElementById('userAnswer').value = choice;
+    }
+
+    function normalizeText(text) {
+      return text
+        .trim()
+        .replace(/\s+/g, ' ')
+        .replace(/\s+([?.!,])/g, '$1')
+        .toLowerCase();
+    }
+
+    function checkAnswer() {
+      const q = data[currentLevel][currentGame][currentQuestionIndex];
+      const userAnswer = document.getElementById('userAnswer').value;
+      const feedback = document.getElementById('feedback');
+
+      if (!userAnswer.trim()) {
+        feedback.innerHTML = '<div class="result error">Lütfen önce bir cevap gir.</div>';
+        return;
+      }
+
+      const isCorrect = normalizeText(userAnswer) === normalizeText(q.answer);
+
+      if (isCorrect) {
+        score += 10;
+        document.getElementById('score').textContent = score;
+        const praise = praiseWords[Math.floor(Math.random() * praiseWords.length)];
+        feedback.innerHTML = `<div class="result success">✅ DOĞRU!<br>${praise}<br>Correct answer: ${q.answer}</div>`;
+        speakText(praise);
+      } else {
+        const motivate = motivateWords[Math.floor(Math.random() * motivateWords.length)];
+        feedback.innerHTML = `<div class="result error">❌ YANLIŞ!<br>${motivate}<br>Correct answer: ${q.answer}</div>`;
+        speakText(motivate);
+      }
+
+      setTimeout(() => {
+        currentQuestionIndex++;
+        if (currentQuestionIndex < 5) {
+          loadQuestion();
+        } else {
+          finishGame();
+        }
+      }, 2200);
+    }
+
+    function finishGame() {
+      const playArea = document.getElementById('playArea');
+      let message = '';
+      if (score >= 40) {
+        message = 'Excellent performance! You are very good at English sentence building!';
+      } else if (score >= 20) {
+        message = 'Good job! Keep practicing and you will be even better!';
+      } else {
+        message = 'Nice effort! Practice more and you will improve quickly!';
+      }
+      playArea.innerHTML = `
+        <h2>Oyun Tamamlandı</h2>
+        <div class="result success">Toplam Puanın: ${score}/50<br>${message}</div>
+        <button onclick="selectGame(currentGame)">Aynı Oyunu Tekrar Oyna</button>
+        <button class="secondary" onclick="document.getElementById('gameSection').classList.remove('hidden'); resetRoundOnly();">Başka Oyun Seç</button>
+      `;
+      speakText(message);
+    }
+
+    function resetRoundOnly() {
+      currentGame = null;
+      currentQuestionIndex = 0;
+      score = 0;
+      document.getElementById('score').textContent = score;
+      document.getElementById('questionCount').textContent = 0;
+      document.getElementById('currentGameText').textContent = 'Seçilmedi';
+      document.getElementById('playArea').classList.add('hidden');
+      document.getElementById('playArea').innerHTML = `
+        <h2 id="gameTitle">Oyun Alanı</h2>
+        <div id="questionArea"></div>
+        <div id="interactiveArea"></div>
+        <div>
+          <button onclick="checkAnswer()">Cevabı Kontrol Et</button>
+          <button class="gray" onclick="speakCurrentQuestion()">Soruyu Sesli Oku</button>
+          <button class="danger" onclick="resetGame()">Başa Dön</button>
+        </div>
+        <div id="feedback"></div>
+      `;
+    }
+
+    function resetGame() {
+      currentLevel = null;
+      currentGame = null;
+      currentQuestionIndex = 0;
+      score = 0;
+      selectedWords = [];
+      selectedChoice = "";
+      document.getElementById('currentLevelText').textContent = 'Seçilmedi';
+      document.getElementById('currentGameText').textContent = 'Seçilmedi';
+      document.getElementById('questionCount').textContent = '0';
+      document.getElementById('score').textContent = '0';
+      document.getElementById('gameSection').classList.add('hidden');
+      resetRoundOnly();
+    }
+
+    function speakText(text) {
+      if ('speechSynthesis' in window) {
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'en-US';
+        utterance.rate = 0.9;
+        speechSynthesis.cancel();
+        speechSynthesis.speak(utterance);
+      } else {
+        alert('Tarayıcın seslendirme özelliğini desteklemiyor.');
+      }
+    }
+
+    function speakCurrentQuestion() {
+      if (!currentLevel || !currentGame) return;
+      const q = data[currentLevel][currentGame][currentQuestionIndex];
+      if (currentGame === 'ordering') {
+        speakText(q.answer);
+      } else if (currentGame === 'listening') {
+        speakText(q.text);
+      } else {
+        speakText(q.answer);
+      }
+    }
+  </script>
+</body>
+</html>
